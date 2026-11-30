@@ -1,18 +1,26 @@
 # Compilador e opções
 CXX      = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -Iinclude
+CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -Iinclude
 
-# Todos os .cpp da pasta src/
+# Todos os .cpp da pasta src/ e .h da pasta include/
 SRC = $(wildcard src/*.cpp)
+HDR = $(wildcard include/*.h)
 
-# Nome do executável
-BIN = main
+# Nomes dos executáveis
+BIN        = main
+BIN_STATIC = main_static
 
-# make  ->  compila
+# make  ->  compila (linkagem dinâmica)
 all: $(BIN)
 
-$(BIN): $(SRC) $(wildcard include/*.hpp)
+$(BIN): $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) $(SRC) -o $(BIN)
+
+# make static  ->  compila com linkagem estática (OBS2)
+static: $(BIN_STATIC)
+
+$(BIN_STATIC): $(SRC) $(HDR)
+	$(CXX) $(CXXFLAGS) -static $(SRC) -o $(BIN_STATIC)
 
 # make run  ->  compila (se preciso) e executa
 run: $(BIN)
@@ -22,13 +30,12 @@ run: $(BIN)
 csv: $(BIN)
 	./$(BIN) --csv saida
 
-# make graficos  ->  gera os CSVs e plota os gráficos de iterações
+# make graficos  ->  gera os CSVs e plota os gráficos
 graficos: csv
-	python3 ferramentas/grafico_iteracoes.py saida
 
-# make clean  ->  apaga o executável
+# make clean  ->  apaga os executáveis e arquivos gerados em saida/
 clean:
-	rm -f $(BIN)
-	find saida -type f ! -name '.gitkeep' -delete
+	rm -f $(BIN) $(BIN_STATIC) *.o
+	@if [ -d saida ]; then find saida -type f ! -name '.gitkeep' -delete; fi
 
-.PHONY: all run csv graficos clean
+.PHONY: all static run csv graficos clean

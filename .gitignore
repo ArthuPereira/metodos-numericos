@@ -1,6 +1,2 @@
 /main
 *.o
-__pycache__/
-saida/*
-!saida/.gitkeep
-.venv
