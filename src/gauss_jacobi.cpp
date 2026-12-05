@@ -16,15 +16,8 @@ bool possui_diagonal_valida(const Matriz& A) {
     return true;
 }
 
-} // namespace
+} 
 
-// ---------------------------------------------------------------
-// Resolve A * x = rhs pelo método iterativo de Gauss-Jacobi:
-//   x_i^(k) = (rhs_i - sum_{j != i} a_ij * x_j^(k-1)) / a_ii
-// Critério de parada: erro absoluto E erro relativo < eps
-//   erro_abs = ||x^(k) - x^(k-1)||_inf
-//   erro_rel = erro_abs / ||x^(k)||_inf
-// ---------------------------------------------------------------
 Vetor resolver_coluna_jacobi(
     const Matriz& A, const Vetor& rhs,
     double eps, int itmax,
@@ -115,10 +108,6 @@ Vetor resolver_coluna_jacobi(
     return x_atual;
 }
 
-// ---------------------------------------------------------------
-// Item a): calcula A^-1 coluna a coluna via Gauss-Jacobi
-//          e obtém d = A^-1 * b
-// ---------------------------------------------------------------
 ResultadoMetodo gauss_jacobi(
     const Matriz& A, const Vetor& b,
     double eps, int itmax,
