@@ -19,8 +19,12 @@ void quadro_comparativo(const std::vector<ResultadoMetodo>& resultados);
 // Item e): análise do movimento físico para o sistema resolvido
 void analise_fisica(const std::vector<ResultadoMetodo>& resultados);
 
-// Exportação de CSVs para geração de gráficos
-void gerar_csvs(const std::string& pasta = "saida", double eps = EPS_PADRAO);
-void exportar_resultados_csv(const std::vector<ResultadoMetodo>& resultados, const std::string& pasta = "saida");
+// Exportação de CSVs da execução atual (A, b e resultados por método)
+void gerar_csvs(
+    const Matriz& A,
+    const Vetor& b,
+    const std::vector<ResultadoMetodo>& resultados,
+    const std::string& pasta = "saida"
+);
 
 #endif
