@@ -32,6 +32,7 @@ csv: $(BIN)
 
 # make graficos  ->  gera os CSVs e plota os gráficos
 graficos: csv
+	python3 ferramentas/graficos.py saida
 
 # make clean  ->  apaga os executáveis e arquivos gerados em saida/
 clean:
