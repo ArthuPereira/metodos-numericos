@@ -7,9 +7,9 @@
 using Vetor  = std::vector<double>;
 using Matriz = std::vector<Vetor>;
 
-constexpr double LIMITE_DESLOCAMENTO = 0.4; // |d_i| > 0.4 cm -> dano grave
-constexpr double EPS_PADRAO          = 1e-4;
-constexpr int    ITMAX_PADRAO        = 500;
+inline constexpr double LIMITE_DESLOCAMENTO = 0.4; // |d_i| > 0.4 cm -> dano grave
+inline constexpr double EPS_PADRAO          = 1e-4;
+inline constexpr int    ITMAX_PADRAO        = 500;
 
 struct DiagnosticoConvergencia {
     bool diagonal_valida = true;     // nenhum a_ii == 0
@@ -66,6 +66,10 @@ std::vector<ResultadoMetodo> executar_metodos(
 );
 
 // Item c): executa os métodos no sistema padrão
-std::vector<ResultadoMetodo> teste_padrao(double eps = EPS_PADRAO);
+std::vector<ResultadoMetodo> teste_padrao(
+    double eps = EPS_PADRAO,
+    int itmax = ITMAX_PADRAO,
+    bool registrar_historico = false
+);
 
 #endif

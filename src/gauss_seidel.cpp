@@ -48,7 +48,7 @@ Vetor resolver_coluna_seidel(
         }
 
         // Divergência: volta para a última iteração válida e interrompe
-        if (!todos_finitos(x) || norma_inf(x) > LIMITE_DIVERGENCIA) {
+        if (!todos_finitos(x) || norma_inf_vetor(x) > LIMITE_DIVERGENCIA) {
             x = anterior;
             iteracoes = k;
             erro_final = std::numeric_limits<double>::infinity();
@@ -61,7 +61,7 @@ Vetor resolver_coluna_seidel(
         for (std::size_t i = 0; i < n; ++i)
             erro_abs = std::max(erro_abs, std::fabs(x[i] - anterior[i]));
 
-        const double norma_x = norma_inf(x);
+        const double norma_x = norma_inf_vetor(x);
         double erro_rel;
         if (norma_x > 0.0) erro_rel = erro_abs / norma_x;
         else erro_rel = (erro_abs == 0.0) ? 0.0 : std::numeric_limits<double>::infinity();

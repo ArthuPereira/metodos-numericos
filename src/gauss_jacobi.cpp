@@ -48,7 +48,7 @@ Vetor resolver_coluna_jacobi(
         }
 
         // Divergência: mantém a última iteração válida e interrompe
-        if (!todos_finitos(x_prox) || norma_inf(x_prox) > LIMITE_DIVERGENCIA) {
+        if (!todos_finitos(x_prox) || norma_inf_vetor(x_prox) > LIMITE_DIVERGENCIA) {
             iteracoes = k;
             erro_final = std::numeric_limits<double>::infinity();
             motivo_falha = "divergiu na iteracao " + std::to_string(k) +
@@ -60,7 +60,7 @@ Vetor resolver_coluna_jacobi(
         for (std::size_t i = 0; i < n; ++i)
             erro_abs = std::max(erro_abs, std::fabs(x_prox[i] - x_atual[i]));
 
-        const double norma_x = norma_inf(x_prox);
+        const double norma_x = norma_inf_vetor(x_prox);
         double erro_rel;
         if (norma_x > 0.0) erro_rel = erro_abs / norma_x;
         else erro_rel = (erro_abs == 0.0) ? 0.0 : std::numeric_limits<double>::infinity();

@@ -13,12 +13,6 @@ namespace iterativo {
 // Se ||x||_inf passar deste valor, a iteração é considerada divergente
 inline constexpr double LIMITE_DIVERGENCIA = 1e12;
 
-inline double norma_inf(const Vetor& v) {
-    double m = 0.0;
-    for (double t : v) m = std::max(m, std::fabs(t));
-    return m;
-}
-
 inline bool todos_finitos(const Vetor& v) {
     return std::all_of(v.begin(), v.end(), [](double t) { return std::isfinite(t); });
 }
