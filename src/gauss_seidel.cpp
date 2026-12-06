@@ -1,61 +1,13 @@
 #include "../include/gauss_seidel.h"
 #include "../include/criterios.h"
+#include "../include/iterativo_utils.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <sstream>
 
-namespace {
+using namespace iterativo;
 
-// Se ||x||_inf passar deste valor, a iteração é considerada divergente
-constexpr double LIMITE_DIVERGENCIA = 1e12;
-
-double norma_inf(const Vetor& v) {
-    double m = 0.0;
-    for (double t : v) m = std::max(m, std::fabs(t));
-    return m;
-}
-
-bool todos_finitos(const Vetor& v) {
-    return std::all_of(v.begin(), v.end(), [](double t) { return std::isfinite(t); });
-}
-
-std::string formatar(double valor) {
-    std::ostringstream os;
-    os.precision(3);
-    os << std::scientific << valor;
-    return os.str();
-}
-
-std::string formatar_fixo(double valor) {
-    std::ostringstream os;
-    os.precision(3);
-    os << std::fixed << valor;
-    return os.str();
-}
-
-// Resume o resultado de analisar_convergencia() para acompanhar o motivo da falha
-std::string descrever_criterios(const DiagnosticoConvergencia& diag) {
-    return "criterio das linhas = " + formatar_fixo(diag.max_linhas) +
-           (diag.passa_linhas ? " (satisfeito)" : " (nao satisfeito)") +
-           ", Sassenfeld = " + formatar_fixo(diag.max_sassenfeld) +
-           (diag.passa_sassenfeld ? " (satisfeito)" : " (nao satisfeito)");
-}
-
-bool e_quadrada(const Matriz& A) {
-    if (A.empty()) return false;
-    for (const Vetor& linha : A)
-        if (linha.size() != A.size()) return false;
-    return true;
-}
-
-}  // namespace
-
-// Gauss-Seidel para A * x = rhs, partindo de x^(0) = 0.
-// A cada iteração, x_i^(k+1) = (rhs_i - sum_{j<i} a_ij x_j^(k+1) - sum_{j>i} a_ij x_j^(k)) / a_ii,
-// ou seja, os valores já atualizados na própria iteração são usados imediatamente.
-// Para quando o erro relativo ||x^(k) - x^(k-1)||_inf / ||x^(k)||_inf <= eps.
 Vetor resolver_coluna_seidel(
     const Matriz& A, const Vetor& rhs,
     double eps, int itmax,
@@ -73,6 +25,10 @@ Vetor resolver_coluna_seidel(
 
     if (A.size() != n || !e_quadrada(A)) {
         motivo_falha = "dimensoes incompativeis entre A e o termo independente";
+        return x;
+    }
+    if (eps <= 0.0 || itmax <= 0) {
+        motivo_falha = "parametros eps e itmax devem ser positivos";
         return x;
     }
     if (!verificar_diagonal(A)) {
@@ -95,6 +51,7 @@ Vetor resolver_coluna_seidel(
         if (!todos_finitos(x) || norma_inf(x) > LIMITE_DIVERGENCIA) {
             x = anterior;
             iteracoes = k;
+            erro_final = std::numeric_limits<double>::infinity();
             motivo_falha = "divergiu na iteracao " + std::to_string(k) +
                            " (valores nao finitos ou ||x|| > 1e12)";
             return x;
@@ -124,9 +81,6 @@ Vetor resolver_coluna_seidel(
     return x;
 }
 
-// Item b): resolve A * x = e_j para cada coluna j da identidade, monta A^-1 e obtém d = A^-1 * b.
-// Se alguma coluna falhar, convergiu = false e motivo_falha lista as colunas com problema,
-// seguidas do diagnóstico dos critérios das linhas e de Sassenfeld (criterios.h).
 ResultadoMetodo gauss_seidel(
     const Matriz& A,
     const Vetor& b,
@@ -148,6 +102,11 @@ ResultadoMetodo gauss_seidel(
     r.A_inv.assign(n, Vetor(n, 0.0));
     r.iter_por_col.assign(n, 0);
 
+    if (eps <= 0.0 || itmax <= 0) {
+        r.motivo_falha = "parametros eps e itmax devem ser positivos";
+        finalizar_resultado(r, A, b);
+        return r;
+    }
     if (!verificar_diagonal(A)) {
         r.motivo_falha = "elemento nulo na diagonal de A";
         finalizar_resultado(r, A, b);

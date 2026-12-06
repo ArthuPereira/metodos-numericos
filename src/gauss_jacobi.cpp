@@ -1,33 +1,12 @@
 #include "../include/gauss_jacobi.h"
+#include "../include/criterios.h"
+#include "../include/iterativo_utils.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace {
-
-bool possui_diagonal_valida(const Matriz& A) {
-    const std::size_t n = A.size();
-    for (std::size_t i = 0; i < n; ++i) {
-        if (A[i][i] == 0.0) {
-            return false;
-        }
-    }
-    return true;
-}
-bool teste_linhas(const Matriz& A) {
-    const std::size_t n = A.size();
-    for (std::size_t i = 0; i < n; ++i) {
-        double soma = 0.0;
-        for (std::size_t j = 0; j < n; ++j) {
-            if (j != i) soma += std::fabs(A[i][j]);
-        }
-        if (soma / std::fabs(A[i][i]) >= 1.0) return false;
-    }
-    return true;
-}
-
-} 
+using namespace iterativo;
 
 Vetor resolver_coluna_jacobi(
     const Matriz& A, const Vetor& rhs,
@@ -37,166 +16,136 @@ Vetor resolver_coluna_jacobi(
     int coluna,
     std::vector<IteracaoColuna>* historico
 ) {
+    const std::size_t n = rhs.size();
+    Vetor x_atual(n, 0.0);
     iteracoes = 0;
     erro_final = 0.0;
     convergiu = false;
     motivo_falha.clear();
 
-    const std::size_t n = A.size();
-    if (n == 0 || rhs.size() != n) {
-        motivo_falha = "Dimensoes invalidas da matriz A ou do vetor independente.";
-        return {};
-    }
-    for (std::size_t i = 0; i < n; ++i) {
-        if (A[i].size() != n) {
-            motivo_falha = "A matriz A deve ser quadrada.";
-            return {};
-        }
+    if (A.size() != n || !e_quadrada(A)) {
+        motivo_falha = "dimensoes incompativeis entre A e o termo independente";
+        return x_atual;
     }
     if (eps <= 0.0 || itmax <= 0) {
-        motivo_falha = "Parametros eps e itmax devem ser positivos.";
-        return Vetor(n, 0.0);
+        motivo_falha = "parametros eps e itmax devem ser positivos";
+        return x_atual;
     }
-    if (!possui_diagonal_valida(A)) {
-        motivo_falha = "Elemento nulo na diagonal principal (a_ii == 0).";
-        return Vetor(n, 0.0);
+    if (!verificar_diagonal(A)) {
+        motivo_falha = "elemento nulo na diagonal de A";
+        return x_atual;
     }
 
-    Vetor x_atual(n, 0.0);
     Vetor x_prox(n, 0.0);
 
     for (int k = 1; k <= itmax; ++k) {
         for (std::size_t i = 0; i < n; ++i) {
             double soma = 0.0;
             for (std::size_t j = 0; j < n; ++j) {
-                if (j != i) {
-                    soma += A[i][j] * x_atual[j];
-                }
+                if (j != i) soma += A[i][j] * x_atual[j];
             }
             x_prox[i] = (rhs[i] - soma) / A[i][i];
-
-            if (!std::isfinite(x_prox[i])) {
-                iteracoes = k;
-                erro_final = std::numeric_limits<double>::infinity();
-                convergiu = false;
-                motivo_falha = "Divergencia numerica (valor nao finito durante as iteracoes).";
-                return x_prox;
-            }
         }
 
-        double erro_abs = 0.0;
-        double norma_x = 0.0;
-        for (std::size_t i = 0; i < n; ++i) {
-            erro_abs = std::max(erro_abs, std::fabs(x_prox[i] - x_atual[i]));
-            norma_x = std::max(norma_x, std::fabs(x_prox[i]));
-        }
-
-        const double erro_rel = (norma_x > 0.0) ? (erro_abs / norma_x) : erro_abs;
-        const double erro_criterio = std::max(erro_abs, erro_rel);
-
-        if (historico != nullptr) {
-            historico->push_back(IteracaoColuna{coluna, k, erro_abs, erro_rel});
-        }
-
-        x_atual = x_prox;
-        iteracoes = k;
-        erro_final = erro_criterio;
-
-        if (erro_abs < eps && erro_rel < eps) {
-            convergiu = true;
+        // Divergência: mantém a última iteração válida e interrompe
+        if (!todos_finitos(x_prox) || norma_inf(x_prox) > LIMITE_DIVERGENCIA) {
+            iteracoes = k;
+            erro_final = std::numeric_limits<double>::infinity();
+            motivo_falha = "divergiu na iteracao " + std::to_string(k) +
+                           " (valores nao finitos ou ||x|| > 1e12)";
             return x_atual;
         }
 
-        if (erro_abs > 1e12) {
-            convergiu = false;
-            motivo_falha = "Metodo divergiu (erro excedeu limite de estabilidade).";
+        double erro_abs = 0.0;
+        for (std::size_t i = 0; i < n; ++i)
+            erro_abs = std::max(erro_abs, std::fabs(x_prox[i] - x_atual[i]));
+
+        const double norma_x = norma_inf(x_prox);
+        double erro_rel;
+        if (norma_x > 0.0) erro_rel = erro_abs / norma_x;
+        else erro_rel = (erro_abs == 0.0) ? 0.0 : std::numeric_limits<double>::infinity();
+
+        x_atual = x_prox;
+        iteracoes = k;
+        erro_final = erro_rel;
+        if (historico) historico->push_back({coluna, k, erro_abs, erro_rel});
+
+        if (erro_rel <= eps) {
+            convergiu = true;
             return x_atual;
         }
     }
 
-    convergiu = false;
-    motivo_falha = "Numero maximo de iteracoes atingido sem atingir a precisao eps.";
+    motivo_falha = "nao convergiu em " + std::to_string(itmax) +
+                   " iteracoes (erro relativo = " + formatar(erro_final) + ")";
     return x_atual;
 }
 
 ResultadoMetodo gauss_jacobi(
-    const Matriz& A, const Vetor& b,
-    double eps, int itmax,
+    const Matriz& A,
+    const Vetor& b,
+    double eps,
+    int itmax,
     bool registrar_historico
 ) {
     ResultadoMetodo r;
     r.metodo = "Gauss-Jacobi";
+    r.n = static_cast<int>(A.size());
     r.eps = eps;
 
     const std::size_t n = A.size();
-    if (n == 0 || b.size() != n) {
-        r.convergiu = false;
-        r.motivo_falha = "Dimensoes invalidas da matriz A ou do vetor b.";
+    if (!e_quadrada(A) || b.size() != n) {
+        r.motivo_falha = "dimensoes incompativeis entre A e b";
         return r;
     }
-    for (std::size_t i = 0; i < n; ++i) {
-        if (A[i].size() != n) {
-            r.convergiu = false;
-            r.motivo_falha = "A matriz A deve ser quadrada.";
-            return r;
-        }
-    }
 
-    r.n = static_cast<int>(n);
     r.A_inv.assign(n, Vetor(n, 0.0));
     r.iter_por_col.assign(n, 0);
 
     if (eps <= 0.0 || itmax <= 0) {
-        r.convergiu = false;
-        r.motivo_falha = "Parametros eps e itmax devem ser positivos.";
+        r.motivo_falha = "parametros eps e itmax devem ser positivos";
+        finalizar_resultado(r, A, b);
+        return r;
+    }
+    if (!verificar_diagonal(A)) {
+        r.motivo_falha = "elemento nulo na diagonal de A";
         finalizar_resultado(r, A, b);
         return r;
     }
 
-    if (!possui_diagonal_valida(A)) {
-        r.convergiu = false;
-        r.motivo_falha = "Elemento nulo na diagonal principal (a_ii == 0).";
-        finalizar_resultado(r, A, b);
-        return r;
-    }
+    bool todas_convergiram = true;
+    std::string motivos;
 
-    (void)teste_linhas(A); // criterio das linhas: apenas informativo, nao altera a saida
-    r.convergiu = true;
-    std::vector<IteracaoColuna>* hist_ptr = registrar_historico ? &r.historico : nullptr;
+    for (std::size_t j = 0; j < n; ++j) {
+        Vetor e_j(n, 0.0);
+        e_j[j] = 1.0;
 
-    for (std::size_t col = 0; col < n; ++col) {
-        Vetor e_col(n, 0.0);
-        e_col[col] = 1.0;
+        int iteracoes = 0;
+        double erro = 0.0;
+        bool convergiu = false;
+        std::string motivo;
 
-        int iters_col = 0;
-        double erro_col = 0.0;
-        bool conv_col = false;
-        std::string falha_col;
+        const Vetor coluna = resolver_coluna_jacobi(
+            A, e_j, eps, itmax, iteracoes, erro, convergiu, motivo,
+            static_cast<int>(j), registrar_historico ? &r.historico : nullptr);
 
-        Vetor x_col = resolver_coluna_jacobi(
-            A, e_col, eps, itmax,
-            iters_col, erro_col, conv_col, falha_col,
-            static_cast<int>(col), hist_ptr
-        );
+        for (std::size_t i = 0; i < n; ++i) r.A_inv[i][j] = coluna[i];
+        r.iter_por_col[j] = iteracoes;
+        r.iter_total += iteracoes;
+        r.erro_final_max = std::max(r.erro_final_max, erro);
 
-        if (x_col.size() == n) {
-            for (std::size_t i = 0; i < n; ++i) {
-                r.A_inv[i][col] = x_col[i];
-            }
-        }
-
-        r.iter_por_col[col] = iters_col;
-        r.iter_total += iters_col;
-        r.erro_final_max = std::max(r.erro_final_max, erro_col);
-
-        if (!conv_col) {
-            r.convergiu = false;
-            if (r.motivo_falha.empty()) {
-                r.motivo_falha = "Coluna " + std::to_string(col + 1) + ": " + falha_col;
-            }
+        if (!convergiu) {
+            todas_convergiram = false;
+            if (!motivos.empty()) motivos += "; ";
+            motivos += "coluna " + std::to_string(j + 1) + ": " + motivo;
         }
     }
 
+    if (!todas_convergiram)
+        motivos += " [" + descrever_criterios(analisar_convergencia(A)) + "]";
+
+    r.convergiu = todas_convergiram;
+    r.motivo_falha = motivos;
     finalizar_resultado(r, A, b);
     return r;
 }
