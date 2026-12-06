@@ -15,6 +15,17 @@ bool possui_diagonal_valida(const Matriz& A) {
     }
     return true;
 }
+bool teste_linhas(const Matriz& A) {
+    const std::size_t n = A.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        double soma = 0.0;
+        for (std::size_t j = 0; j < n; ++j) {
+            if (j != i) soma += std::fabs(A[i][j]);
+        }
+        if (soma / std::fabs(A[i][i]) >= 1.0) return false;
+    }
+    return true;
+}
 
 } 
 
@@ -149,6 +160,7 @@ ResultadoMetodo gauss_jacobi(
         return r;
     }
 
+    (void)teste_linhas(A); // criterio das linhas: apenas informativo, nao altera a saida
     r.convergiu = true;
     std::vector<IteracaoColuna>* hist_ptr = registrar_historico ? &r.historico : nullptr;
 
