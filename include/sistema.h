@@ -72,4 +72,27 @@ std::vector<ResultadoMetodo> teste_padrao(
     bool registrar_historico = false
 );
 
+struct CasoTesteLote {
+    std::string grupo;
+    std::string nome;
+    Matriz A;
+    Vetor b;
+};
+
+struct ResultadoLote {
+    std::string grupo;
+    std::string nome;
+    int n = 0;
+    DiagnosticoConvergencia diag;
+    ResultadoMetodo jacobi;
+    ResultadoMetodo seidel;
+};
+
+std::vector<CasoTesteLote> gerar_casos_lote();
+std::vector<ResultadoLote> executar_lote(
+    const std::vector<CasoTesteLote>& casos,
+    double eps = EPS_PADRAO,
+    int itmax = ITMAX_PADRAO
+);
+
 #endif

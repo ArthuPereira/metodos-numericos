@@ -1,4 +1,5 @@
 #include "../include/sistema.h"
+#include "../include/criterios.h"
 #include "../include/gauss_jacobi.h"
 #include "../include/gauss_seidel.h"
 
@@ -134,4 +135,127 @@ std::vector<ResultadoMetodo> executar_metodos(
 
 std::vector<ResultadoMetodo> teste_padrao(double eps, int itmax, bool registrar_historico) {
     return executar_metodos(matriz_padrao(), vetor_b_padrao(), eps, itmax, registrar_historico);
+}
+
+std::vector<CasoTesteLote> gerar_casos_lote() {
+    auto gerar_tridiagonal = [](std::size_t n, double diag, double off) {
+        Matriz M(n, Vetor(n, 0.0));
+        for (std::size_t i = 0; i < n; ++i) {
+            M[i][i] = diag;
+            if (i > 0) M[i][i - 1] = off;
+            if (i + 1 < n) M[i][i + 1] = off;
+        }
+        return M;
+    };
+
+    auto gerar_diag_dominante = [](std::size_t n) {
+        Matriz M(n, Vetor(n, 0.0));
+        for (std::size_t i = 0; i < n; ++i) {
+            double soma_fora = 0.0;
+            for (std::size_t j = 0; j < n; ++j) {
+                if (i == j) continue;
+                const double dist = static_cast<double>(i > j ? i - j : j - i);
+                M[i][j] = 1.0 / (dist + 1.0);
+                soma_fora += std::fabs(M[i][j]);
+            }
+            M[i][i] = soma_fora + 2.5;
+        }
+        return M;
+    };
+
+    const Matriz A0 = matriz_padrao();
+    const Vetor b0 = vetor_b_padrao();
+    Vetor b_15 = b0;
+    for (double& v : b_15) v *= 1.5;
+
+    std::vector<CasoTesteLote> casos;
+
+    // Grupo 1: Referencia e Escalabilidade (n = 2, 3, 4, 6)
+    casos.push_back({"ref", "Padrao", A0, b0});
+    casos.push_back({"ref", "Padrao 1.5x b", A0, b_15});
+    casos.push_back({"ref", "Diag. dom. 2x2", {{5.0, 1.0}, {1.0, 4.0}}, {1.0, 1.0}});
+    casos.push_back({"ref", "Diag. dom. 4x4", gerar_diag_dominante(4), {1.0, 1.5, 1.0, 1.2}});
+    casos.push_back({"ref", "Diag. dom. 6x6", gerar_diag_dominante(6), {1.0, 1.2, 0.8, 1.5, 1.0, 0.9}});
+
+    // Grupo 2: Estruturas Classicas de Engenharia e Algebra Linear
+    casos.push_back({"est", "Diagonal pura", {{4.0, 0.0, 0.0}, {0.0, 5.0, 0.0}, {0.0, 0.0, 10.0}}, {1.0, 1.0, 2.0}});
+    casos.push_back({"est", "Triang. inf.", {{5.0, 0.0, 0.0}, {2.0, 6.0, 0.0}, {1.0, 3.0, 7.0}}, {1.0, 2.0, 3.0}});
+    casos.push_back({"est", "Tridiagonal 4x4", gerar_tridiagonal(4, 4.0, -1.0), {1.0, 1.0, 1.0, 1.0}});
+    casos.push_back({"est", "Tridiagonal 5x5", gerar_tridiagonal(5, 4.0, -1.0), {2.0, 2.0, 2.0, 2.0, 2.0}});
+    casos.push_back({"est", "Simetrica PD", {
+        {4.0, 1.0, 0.2, 0.2},
+        {1.0, 4.0, 1.0, 0.2},
+        {0.2, 1.0, 4.0, 1.0},
+        {0.2, 0.2, 1.0, 4.0}
+    }, {1.0, 1.5, 1.5, 1.0}});
+
+    // Grupo 3: Fronteiras de Convergencia
+    casos.push_back({"conv", "So Sassenfeld", {
+        {5.0, 1.0, 1.0},
+        {4.0, 5.0, 2.0},
+        {2.0, 3.0, 6.0}
+    }, {1.0, 2.0, 3.0}});
+    casos.push_back({"conv", "So Seidel conv.", {
+        {3.0, 3.0, 1.0},
+        {5.0, 6.0, 1.0},
+        {1.0, 6.0, 7.0}
+    }, {1.0, 2.0, 3.0}});
+    casos.push_back({"conv", "Converg. lenta", {
+        {2.1, 1.0, 1.0},
+        {1.0, 2.1, 1.0},
+        {1.0, 1.0, 2.1}
+    }, {1.0, 1.0, 1.0}});
+    casos.push_back({"conv", "Criterio falha", {
+        {4.0, 3.0, 1.0, 0.5},
+        {2.0, 5.0, 3.0, 1.0},
+        {0.5, 2.0, 5.0, 2.0},
+        {0.5, 1.0, 2.0, 6.0}
+    }, {1.0, 1.5, 1.0, 1.5}});
+    casos.push_back({"conv", "Permut. linhas", {A0[1], A0[0], A0[2]}, {b0[1], b0[0], b0[2]}});
+
+    // Grupo 4: Dano Grave, Sinais e Falhas
+    casos.push_back({"ext", "Dano grave 2x2", {{4.0, 1.0}, {1.0, 3.0}}, {1.0, 2.0}});
+    casos.push_back({"ext", "M-matriz 3x3", {
+        {6.0, -2.0, -1.0},
+        {-2.0, 6.0, -1.0},
+        {-1.0, -2.0, 6.0}
+    }, {1.0, 1.0, 1.0}});
+    casos.push_back({"ext", "Diag. negativa", {
+        {-6.0, 1.0, 1.0},
+        {1.0, -7.0, 2.0},
+        {1.0, 2.0, -8.0}
+    }, {1.0, 2.0, 2.0}});
+    casos.push_back({"ext", "Divergente 3x3", {
+        {2.0, 5.0, 3.0},
+        {4.0, 2.0, 5.0},
+        {3.0, 4.0, 2.0}
+    }, {1.0, 2.0, 3.0}});
+    casos.push_back({"ext", "Diagonal nula", {
+        {5.0, 3.0, 1.0},
+        {5.0, 0.0, 1.0},
+        {1.0, 6.0, 7.0}
+    }, {1.0, 2.0, 3.0}});
+
+    return casos;
+}
+
+std::vector<ResultadoLote> executar_lote(
+    const std::vector<CasoTesteLote>& casos,
+    double eps,
+    int itmax
+) {
+    std::vector<ResultadoLote> saida;
+    saida.reserve(casos.size());
+
+    for (const CasoTesteLote& c : casos) {
+        saida.push_back({
+            c.grupo,
+            c.nome,
+            static_cast<int>(c.A.size()),
+            analisar_convergencia(c.A),
+            gauss_jacobi(c.A, c.b, eps, itmax, false),
+            gauss_seidel(c.A, c.b, eps, itmax, false)
+        });
+    }
+    return saida;
 }

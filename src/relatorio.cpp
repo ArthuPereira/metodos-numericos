@@ -326,6 +326,61 @@ void quadro_comparativo(const std::vector<ResultadoMetodo>& resultados) {
     std::cout << "\n";
 }
 
+void quadro_comparativo_lote(const std::vector<ResultadoLote>& lote, double eps) {
+    auto resumir_metodo = [](const ResultadoMetodo& r) -> std::string {
+        if (r.convergiu) return "SIM (" + std::to_string(r.iter_total) + ")";
+        if (r.motivo_falha.find("diagonal") != std::string::npos) return "NAO (diag)";
+        if (r.motivo_falha.find("divergiu") != std::string::npos) return "NAO (div)";
+        return "NAO (max)";
+    };
+
+    std::cout << "=== Quadro Comparativo (Bateria de " << lote.size()
+              << " Testes, eps=" << fmt_sci(eps, 1) << ") ===\n\n";
+    std::cout << std::left
+              << std::setw(18) << "Caso"
+              << std::setw(4)  << "n"
+              << std::setw(9)  << "Linhas"
+              << std::setw(9)  << "Sassen."
+              << std::setw(14) << "Jacobi"
+              << std::setw(14) << "Seidel"
+              << std::setw(11) << "max|d_i|"
+              << std::setw(7)  << "Crit."
+              << "Status\n";
+    std::cout << std::string(96, '-') << "\n";
+
+    std::string grupo_anterior;
+    for (const ResultadoLote& item : lote) {
+        if (!grupo_anterior.empty() && item.grupo != grupo_anterior) {
+            std::cout << std::string(96, '-') << "\n";
+        }
+        grupo_anterior = item.grupo;
+
+        const ResultadoMetodo* ref = nullptr;
+        if (item.seidel.convergiu) ref = &item.seidel;
+        else if (item.jacobi.convergiu) ref = &item.jacobi;
+
+        const std::string lin_str = item.diag.diagonal_valida ? fmt_fixo(item.diag.max_linhas, 3) : "-";
+        const std::string sas_str = item.diag.diagonal_valida ? fmt_fixo(item.diag.max_sassenfeld, 3) : "-";
+        const std::string max_d   = ref ? fmt_fixo(ref->max_deslocamento, 4) : "-";
+        const std::string crit    = ref ? ("d_" + std::to_string(ref->parte_critica)) : "-";
+        const std::string status  = !ref
+            ? (item.diag.diagonal_valida ? "DIVERGIU" : "DIAG. NULA")
+            : (ref->dano_grave ? "DANO GRAVE" : "SEGURO");
+
+        std::cout << std::left
+                  << std::setw(18) << item.nome
+                  << std::setw(4)  << item.n
+                  << std::setw(9)  << lin_str
+                  << std::setw(9)  << sas_str
+                  << std::setw(14) << resumir_metodo(item.jacobi)
+                  << std::setw(14) << resumir_metodo(item.seidel)
+                  << std::setw(11) << max_d
+                  << std::setw(7)  << crit
+                  << status << "\n";
+    }
+    std::cout << "\n";
+}
+
 void analise_fisica(const std::vector<ResultadoMetodo>& resultados) {
     std::cout << "=== Analise Fisica do Movimento ===\n";
     const ResultadoMetodo* ref = nullptr;

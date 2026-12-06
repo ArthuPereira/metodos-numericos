@@ -15,6 +15,7 @@ void quadro_resposta(const std::vector<ResultadoMetodo>& resultados);
 
 // Quadro comparativo entre Gauss-Jacobi e Gauss-Seidel
 void quadro_comparativo(const std::vector<ResultadoMetodo>& resultados);
+void quadro_comparativo_lote(const std::vector<ResultadoLote>& lote, double eps = EPS_PADRAO);
 
 // Item e): análise do movimento físico para o sistema resolvido
 void analise_fisica(const std::vector<ResultadoMetodo>& resultados);

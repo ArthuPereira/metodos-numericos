@@ -26,6 +26,10 @@ $(BIN_STATIC): $(SRC) $(HDR)
 run: $(BIN)
 	./$(BIN)
 
+# make testes  ->  executa bateria de casos em massa (sem alterar CSVs)
+testes: $(BIN)
+	./$(BIN) --testes
+
 # make csv  ->  gera apenas os arquivos CSV na pasta saida/
 csv: $(BIN)
 	./$(BIN) --csv saida
@@ -39,4 +43,4 @@ clean:
 	rm -f $(BIN) $(BIN_STATIC) *.o
 	@if [ -d saida ]; then find saida -type f ! -name '.gitkeep' -delete; fi
 
-.PHONY: all static run csv graficos clean
+.PHONY: all static run testes csv graficos clean

@@ -11,6 +11,7 @@ void imprimir_ajuda(const char* prog) {
     std::cout << "Uso:\n"
               << "  " << prog << "                Execucao interativa (teste padrao + entrada do usuario)\n"
               << "  " << prog << " --padrao       Executa apenas o teste padrao e atualiza os CSVs\n"
+              << "  " << prog << " --testes       Executa bateria comparativa em massa (sem alterar CSVs)\n"
               << "  " << prog << " --csv [pasta]  Gera apenas os CSVs do teste padrao (padrao: saida)\n"
               << "  " << prog << " --help         Exibe esta ajuda\n";
 }
@@ -50,6 +51,11 @@ int main(int argc, char* argv[]) {
         }
         if (flag == "--padrao") {
             executar_e_relatar(matriz_padrao(), vetor_b_padrao(), EPS_PADRAO);
+            return 0;
+        }
+        if (flag == "--testes") {
+            const auto lote = executar_lote(gerar_casos_lote(), EPS_PADRAO);
+            quadro_comparativo_lote(lote, EPS_PADRAO);
             return 0;
         }
         std::cerr << "Opcao desconhecida: " << flag << "\n";
