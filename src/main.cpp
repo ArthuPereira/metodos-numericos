@@ -73,7 +73,7 @@ int main(int argc, char* argv[]) {
         Matriz A(static_cast<std::size_t>(n), Vetor(static_cast<std::size_t>(n), 0.0));
         Vetor b(static_cast<std::size_t>(n), 0.0);
 
-        std::cout << "Informe os termos da matriz A (" << n << "x" << n << "):\n";
+        std::cout << "\nInforme os termos da matriz A (" << n << "x" << n << "):\n";
         for (int i = 0; i < n; ++i) {
             for (int j = 0; j < n; ++j) {
                 if (!(std::cin >> A[i][j])) {
@@ -83,7 +83,7 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        std::cout << "Informe os termos do vetor b (" << n << " valores):\n";
+        std::cout << "\nInforme os termos do vetor b (" << n << " valores):\n";
         for (int i = 0; i < n; ++i) {
             if (!(std::cin >> b[i])) {
                 std::cerr << "Erro ao ler b[" << i << "].\n";
@@ -92,12 +92,13 @@ int main(int argc, char* argv[]) {
         }
 
         double eps = EPS_PADRAO;
-        std::cout << "Informe a precisao eps (ex: 1e-4): ";
+        std::cout << "\nInforme a precisao eps (ex: 1e-4): ";
         if (!(std::cin >> eps) || eps <= 0.0) {
             std::cerr << "Precisao invalida.\n";
             return 1;
         }
 
+        std::cout << "\n";
         executar_e_relatar(A, b, eps);
     }
 

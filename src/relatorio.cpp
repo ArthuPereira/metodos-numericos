@@ -281,7 +281,9 @@ void quadro_resposta(const std::vector<ResultadoMetodo>& resultados) {
             continue;
         }
         imprimir_matriz(r.A_inv, "  Matriz Inversa A^-1");
+        std::cout << "\n";
         imprimir_vetor(r.d, "  Vetor de Deslocamentos d = A^-1 * b");
+        std::cout << "\n";
         std::cout << "  Iteracoes totais: " << r.iter_total << " (por coluna:";
         for (int it : r.iter_por_col) std::cout << " " << it;
         std::cout << ")\n";
