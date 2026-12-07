@@ -1,10 +1,10 @@
 # Guia e Roteiro de Apresentação — Tema 2
 
-Este documento reúne o roteiro completo da apresentação (17 slides · ~15 minutos + 5 minutos para perguntas), organizado nos mesmos **6 blocos temáticos** dos slides, junto da fundamentação matemática, dos resultados reais do executável e da interpretação de cada gráfico gerado por `ferramentas/graficos.py`.
+Este documento reúne o roteiro completo da apresentação (17 slides), organizado nos mesmos **6 blocos temáticos** dos slides, junto da fundamentação matemática, dos resultados reais do executável e da interpretação de cada gráfico gerado por `ferramentas/graficos.py`.
 
 ---
 
-## Visão Geral dos Blocos (~2 min 30 s por bloco)
+## Visão Geral dos Blocos
 
 | Bloco | Tema | Slides | Conteúdo Principal |
 | :---: | :--- | :---: | :--- |
