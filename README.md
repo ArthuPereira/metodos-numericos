@@ -1,87 +1,85 @@
-## Documentação de Uso (`./main`)
+# Métodos Numéricos I — Trabalho 2 (Sistemas Lineares)
 
-### 1. Compilação e Atalhos (`Makefile`)
+Resolução de sistemas lineares $A \mathbf{d} = \mathbf{b}$ via cálculo da matriz inversa $A^{-1}$ pelos métodos iterativos de **Gauss-Jacobi** e **Gauss-Seidel**, com avaliação dos critérios de convergência (Linhas e Sassenfeld), análise física de deslocamentos (limite seguro $|d_i| \le 0{,}4\text{ cm}$), bateria de 20 casos comparativos e geração automática de CSVs e gráficos.
 
-Requisitos: compilador `g++` com suporte a **C++17** (e `python3` com `matplotlib` + `numpy` apenas se for gerar os gráficos).
+---
+
+## 1. Compilação e Atalhos (`Makefile`)
+
+Requisitos: compilador `g++` com suporte a **C++17** (e `python3` com `matplotlib` + `numpy`, ou ambiente `.venv`, apenas para gerar os gráficos).
 
 ```bash
 make            # Compila o projeto e gera o binário ./main
-make run        # Compila (se necessário) e executa ./main
-make csv        # Gera apenas os CSVs padrão na pasta saida/
-make graficos   # Gera os CSVs e plota os gráficos PNG em saida/
-make clean      # Remove o executável ./main
+make static     # Compila com linkagem estática (./main_static)
+make run        # Compila (se necessário) e executa ./main no modo interativo
+make testes     # Executa a bateria comparativa de 20 sistemas distintos (sem alterar CSVs)
+make csv        # Gera os 6 CSVs do sistema padrão em saida/
+make graficos   # Gera os CSVs e plota os 4 gráficos PNG em saida/
+make clean      # Remove os executáveis e os arquivos gerados em saida/
 ```
 
 ---
 
-### 2. Modos de Execução
+## 2. Modos de Execução
 
-#### Sinopse
+### Sinopse
 ```bash
-./main [--d0 <valor>]
-./main --padrao
-./main --csv [pasta] [a] [d0] [e]
-./main --help
+./main                  # Modo interativo (sistema padrão + sistemas digitados pelo usuário)
+./main --padrao         # Executa apenas o sistema padrão e atualiza os CSVs em saida/
+./main --testes         # Executa a bateria de 20 sistemas distintos (n = 2..6), sem alterar CSVs
+./main --csv [pasta]    # Gera apenas os CSVs do sistema padrão (padrão: saida)
+./main --help           # Exibe a ajuda de uso
 ```
 
-#### 2.1. Execução Interativa Padrão (`./main`)
-Ao rodar `./main` sem flags, o programa executa duas etapas em sequência:
+### 2.1. Execução Interativa (`./main`)
+1. **Sistema padrão:** executa automaticamente o caso de calibração ($3\times 3$, $\varepsilon = 10^{-4}$):
+   $$A = \begin{bmatrix} 5 & 3 & 1 \\ 5 & 6 & 1 \\ 1 & 6 & 7 \end{bmatrix}, \qquad \mathbf{b} = \begin{bmatrix} 1 \\ 2 \\ 3 \end{bmatrix}$$
+   exibindo o diagnóstico de convergência, quadro resposta, quadro comparativo, análise física e atualizando os CSVs em `saida/`.
+2. **Sistemas do usuário (em loop):** solicita ordem `n` (`0` para encerrar), matriz `A` ($n \times n$), vetor `b` ($n$ valores) e precisão `eps`. A cada execução, os CSVs em `saida/` são atualizados com os dados daquela rodada.
 
-1. **Parte 1 — Teste Padrão (item d):**
-   Executa automaticamente `teste_padrao()` com `a = 1`, `d0 = 0.5` (`d1 = 0.6` na Secante) e `e = 10^-4`, exibindo o Quadro Resposta, o Quadro Comparativo e salvando os CSVs base em `saida/`.
-2. **Parte 2 — Testes Modificados (itens e, f, g):**
-   Solicita no terminal:
-   - **`n`**: quantidade de valores de `a` que deseja testar (digite `0` para encerrar e exibir direto a análise de variação de `a`);
-   - **`a[1..n]`**: cada valor de amplitude `a`;
-   - **`e`**: precisão desejada (`e > 0`, ex.: `1e-4` ou `0.0001`);
-   - **`d0` *(opcional)***: pressione **Enter** para manter o padrão `0.5` (`d1 = 0.6` na Secante) ou informe um novo chute inicial (nesse caso, a Secante adota `d1 = d0 + 0.1`).
-
-#### 2.2. Execução via Redirecionamento / Pipe (Entrada Automatizada)
-Segue estritamente a ordem `n`, valores de `a` e `e` pedida no enunciado (sem aguardar o prompt opcional de `d0`):
-
+### 2.2. Execução via Redirecionamento / Pipe
 ```bash
-# Passando n=4, valores de a={0.3, 0.8, 1.0, 1.8} e precisão e=1e-4
-printf "4\n0.3 0.8 1.0 1.8\n1e-4\n" | ./main
-
-# Ou lendo de um arquivo de entrada
-./main < entrada.txt
+# Resolve um sistema 2x2 e encerra com n=0
+printf "2\n4 1\n1 3\n1 2\n1e-4\n0\n" | ./main
 ```
 
-Para alterar a aproximação inicial `d0` mesmo via pipe/arquivo, utilize `--d0`:
-```bash
-printf "3\n0.5 1.0 1.5\n1e-4\n" | ./main --d0 0.8
-```
-
-#### 2.3. Apenas Teste Padrão (`--padrao`)
-Roda somente o caso padrão (`a = 1`, `d0 = 0.5`, `e = 10^-4`) seguido da análise completa de variação de `a` e encerra sem pedir entrada do usuário:
-```bash
-./main --padrao
-```
-
-#### 2.4. Geração Direta de CSVs (`--csv`)
-Gera os arquivos CSV sem imprimir os relatórios de terminal. Todos os argumentos após `--csv` são opcionais (padrão: `saida 1 0.5 1e-4`):
-```bash
-./main --csv                       # Salva em saida/ com parâmetros padrão
-./main --csv saida 1.5 0.5 1e-5    # Salva em saida/ com a=1.5, d0=0.5, e=1e-5
-```
+### 2.3. Bateria de 20 Casos Comparativos (`./main --testes` ou `make testes`)
+Executa 20 sistemas distintos com ordens variadas ($n = 2, 3, 4, 5, 6$), agrupados em 4 blocos (Referência/Escalabilidade, Estruturas Clássicas, Fronteiras de Convergência e Dano/Sinais/Falhas), imprimindo um único quadro comparativo no terminal sem modificar `saida/`.
 
 ---
 
-### 3. Leitura das Saídas e Arquivos Gerados
+## 3. Legenda das Saídas no Terminal
 
-#### Legenda dos Relatórios no Terminal
-- **`SEGURO (d <= 0.7 cm)`**: raiz válida encontrada dentro do limite seguro.
-- **`AMPLIFICA (d > 0.7 cm)`**: raiz válida acima de `0.7 cm` (movimento amplifica).
-- **`FALSA CONV. (|f| alto)` / `!`**: o método parou porque `|Δd| < e`, mas `|f(d)| > 10^-2` (comum para `a < 0`, onde não há raiz real).
-- **`NÃO CONVERGIU` / `*`**: atingiu o número máximo de iterações, derivada nula ou divergência.
+- **`SEGURO`**: todos os deslocamentos satisfazem $|d_i| \le 0{,}4\text{ cm}$.
+- **`DANO GRAVE`**: ao menos uma parte ultrapassa $|d_i| > 0{,}4\text{ cm}$ (a parte crítica $d_{i^*}$ é indicada).
+- **`SIM (N)`**: método convergiu em todas as colunas de $A^{-1}$ gastando `N` iterações totais.
+- **`NAO (diag)` / `DIAG. NULA`**: existe elemento nulo na diagonal principal ($a_{ii} = 0$).
+- **`NAO (div)` / `DIVERGIU`**: valores não finitos ou $\|x\|_\infty > 10^{12}$ durante as iterações.
+- **`NAO (max)`**: atingiu `ITMAX_PADRAO = 500` iterações sem alcançar o erro relativo $\le \varepsilon$.
 
-#### Arquivos CSV Criados em `saida/`
+---
 
-| Arquivo | Quando é gerado | Conteúdo |
+## 4. Arquivos CSV e Gráficos (`saida/`)
+
+A cada execução (`./main`, `--padrao` ou `--csv`), os 6 arquivos abaixo são atualizados em `saida/`:
+
+| Arquivo CSV | Conteúdo | Gráfico gerado (`make graficos`) |
 | :--- | :--- | :--- |
-| `parametros.csv` | Padrão / `--csv` | Valores de `a, d0, d1, e` usados na rodada de referência. |
-| `historico.csv` | Padrão / `--csv` | Iterações passo a passo (`k = 1..n`) de cada método — lido por `ferramentas/grafico_iteracoes.py`. |
-| `resumo.csv` | Padrão / `--csv` | Resultado final dos 3 métodos para os parâmetros da rodada. |
-| `varredura_a.csv` | Padrão / `--csv` | Varredura de `a` em `[-1.0, 3.0]` com passo `0.02`. |
-| `varredura_d0.csv` | Padrão / `--csv` | Varredura de `d0` em `[-2.0, 6.0]` com passo `0.02`. |
-| `resultados_execucao.csv` | Parte 2 (`n >= 1`) | Todos os resultados dos `n` valores de `a` digitados pelo usuário. |
+| `inversa_padrao.csv` | Entradas $(i, j)$ de $A^{-1}$ por método | `grafico_1_heatmap_inversa.png` |
+| `historico_convergencia.csv` | Erro absoluto e relativo por iteração e coluna | `grafico_2_convergencia.png` |
+| `resumo_padrao.csv` | Métricas globais, resíduos, $\varepsilon$ e status | Linha de referência $\varepsilon$ no Gráfico 2 |
+| `deslocamentos_cenarios.csv` | $|d_i|$ na carga atual e em escalas ($0{,}5\times, 1{,}5\times, 2{,}0\times$) | `grafico_3_deslocamentos.png` |
+| `sensibilidade_b.csv` | Varredura na força $b_{i^*}$ da parte crítica | `grafico_4_sensibilidade.png` (painel esquerdo) |
+| `sensibilidade_diag.csv` | Varredura na rigidez diagonal $a_{i^*, i^*}$ | `grafico_4_sensibilidade.png` (painel direito) |
+
+---
+
+## 5. Estrutura do Projeto
+
+```text
+include/          Headers (.h): sistema, criterios, gauss_jacobi, gauss_seidel, relatorio, iterativo_utils
+src/              Implementações (.cpp) e main.cpp
+ferramentas/      Script Python (graficos.py) para geração dos 4 gráficos
+saida/            CSVs e gráficos PNG gerados pela execução
+Makefile          Automação de build, testes, CSVs e gráficos
+```
