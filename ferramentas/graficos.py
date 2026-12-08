@@ -47,20 +47,66 @@ def salvar_figura(fig, pasta, nome):
     print(f"Gerado: {destino}")
 
 
-def obter_eps_padrao(pasta):
+def salvar_aviso(pasta, nome, titulo, mensagem):
+    fig, ax = plt.subplots(figsize=(8.0, 4.4))
+    ax.axis("off")
+    ax.set_title(titulo, fontsize=12.5, fontweight="bold", pad=12)
+    ax.text(
+        0.5, 0.5, mensagem,
+        ha="center", va="center",
+        transform=ax.transAxes,
+        fontsize=10.5,
+        color="#333333",
+        bbox=dict(boxstyle="round,pad=0.8", facecolor="#fff5f5", edgecolor=COR_PERIGO, linewidth=1.4),
+    )
+    salvar_figura(fig, pasta, nome)
+
+
+def ler_resumo(pasta):
+    resumo = {}
     for row in ler_csv(os.path.join(pasta, "resumo_padrao.csv")):
+        metodo = row.get("metodo", "").strip()
+        if not metodo:
+            continue
         try:
-            eps = float(row["eps"])
-            if eps > 0:
-                return eps
-        except (KeyError, ValueError):
+            resumo[metodo] = {
+                "convergiu": parse_bool(row.get("convergiu", "0")),
+                "iter_total": int(float(row.get("iter_total", 0) or 0)),
+                "max_deslocamento": float(row.get("max_deslocamento", 0.0) or 0.0),
+                "residuo_sistema": float(row.get("residuo_sistema", 0.0) or 0.0),
+                "eps": float(row.get("eps", 0.0) or 0.0),
+            }
+        except ValueError:
             pass
+    return resumo
+
+
+def formatar_celula(val):
+    if abs(val) <= 1e-12:
+        return "0.0000", False
+    if abs(val) >= 1e4 or abs(val) < 1e-3:
+        return f"{val:+.2e}", True
+    return f"{val:+.4f}", False
+
+
+def obter_eps_padrao(pasta):
+    for info in ler_resumo(pasta).values():
+        if info["eps"] > 0:
+            return info["eps"]
     return None
 
 
 def grafico_1_heatmap_inversa(pasta):
     linhas = ler_csv(os.path.join(pasta, "inversa_padrao.csv"))
+    resumo = ler_resumo(pasta)
     if not linhas:
+        salvar_aviso(
+            pasta,
+            "grafico_1_heatmap_inversa.png",
+            "Mapa de Calor da Matriz Inversa $A^{-1}$",
+            "Matriz inversa indisponível para o sistema atual\n"
+            "(nenhum método executou iterações válidas — ex.: diagonal nula).",
+        )
         return
 
     por_metodo = defaultdict(list)
@@ -70,7 +116,8 @@ def grafico_1_heatmap_inversa(pasta):
         )
 
     metodos = list(por_metodo.keys())
-    fig, axes = plt.subplots(1, len(metodos), figsize=(5.5 * len(metodos), 4.8), squeeze=False)
+    fig, axes = plt.subplots(1, len(metodos), figsize=(5.8 * len(metodos), 4.9), squeeze=False)
+    algum_falhou = False
 
     for idx, metodo in enumerate(metodos):
         ax = axes[0, idx]
@@ -89,8 +136,13 @@ def grafico_1_heatmap_inversa(pasta):
             for j in range(n):
                 val = M[i, j]
                 cor_texto = "white" if abs(val) > 0.55 * vmax else "black"
-                texto = f"{val:+.4f}" if abs(val) > 1e-12 else "0.0000"
-                ax.text(j, i, texto, ha="center", va="center", color=cor_texto, fontsize=10, fontweight="bold")
+                texto, cientifico = formatar_celula(val)
+                tam_fonte = 8.0 if (cientifico or n >= 5) else 10.0
+                ax.text(j, i, texto, ha="center", va="center", color=cor_texto, fontsize=tam_fonte, fontweight="bold")
+
+        convergiu = resumo.get(metodo, {}).get("convergiu", True)
+        if not convergiu:
+            algum_falhou = True
 
         ax.set_xticks(range(n))
         ax.set_yticks(range(n))
@@ -98,16 +150,30 @@ def grafico_1_heatmap_inversa(pasta):
         ax.set_yticklabels([f"$d_{i+1}$" for i in range(n)])
         ax.set_xlabel("Força aplicada ($b_j$)")
         ax.set_ylabel("Deslocamento afetado ($d_i$)")
-        ax.set_title(f"$A^{{-1}}$ — {metodo}")
+        if convergiu:
+            ax.set_title(f"$A^{{-1}}$ — {metodo}")
+        else:
+            ax.set_title(f"$A^{{-1}}$ — {metodo}\n(NÃO CONVERGIU — última iteração)", color=COR_PERIGO, fontweight="bold")
         fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="Sensibilidade $\\partial d_i / \\partial b_j$")
 
-    fig.suptitle("Mapa de Calor da Matriz Inversa $A^{-1}$ (Sensibilidade)", fontsize=13, fontweight="bold")
+    titulo_geral = "Mapa de Calor da Matriz Inversa $A^{-1}$ (Sensibilidade)"
+    if algum_falhou:
+        titulo_geral += " — ATENÇÃO: Sistema Não Convergiu"
+    fig.suptitle(titulo_geral, fontsize=13, fontweight="bold")
     salvar_figura(fig, pasta, "grafico_1_heatmap_inversa.png")
 
 
 def grafico_2_convergencia(pasta):
     linhas = ler_csv(os.path.join(pasta, "historico_convergencia.csv"))
+    resumo = ler_resumo(pasta)
     if not linhas:
+        salvar_aviso(
+            pasta,
+            "grafico_2_convergencia.png",
+            "Convergência por Coluna de $A^{-1}$: Gauss-Jacobi vs Gauss-Seidel",
+            "Histórico de iterações indisponível para o sistema atual\n"
+            "(ex.: elemento nulo na diagonal principal impediu as iterações).",
+        )
         return
 
     series = defaultdict(list)
@@ -119,12 +185,19 @@ def grafico_2_convergencia(pasta):
             series[(row["metodo"], int(row["coluna"]))].append((int(row["iteracao"]), erro))
 
     if not series:
+        salvar_aviso(
+            pasta,
+            "grafico_2_convergencia.png",
+            "Convergência por Coluna de $A^{-1}$: Gauss-Jacobi vs Gauss-Seidel",
+            "Nenhum erro positivo finito registrado no histórico de iterações.",
+        )
         return
 
     fig, ax = plt.subplots(figsize=(8.8, 5.2))
     estilos_col = ["-", "--", ":", "-."]
     handles_jacobi, labels_jacobi = [], []
     handles_seidel, labels_seidel = [], []
+    todos_falharam = bool(resumo) and all(not info["convergiu"] for info in resumo.values())
 
     for (metodo, col), pontos in sorted(series.items()):
         pontos.sort(key=lambda p: p[0])
@@ -135,7 +208,8 @@ def grafico_2_convergencia(pasta):
         cor = COR_SEIDEL if seidel else COR_JACOBI
         estilo = estilos_col[(col - 1) % len(estilos_col)] if col >= 1 else estilos_col[col % len(estilos_col)]
         rotulo_col = col if col >= 1 else col + 1
-        label = f"{metodo} — Coluna {rotulo_col} ({ks[-1]} it.)"
+        status = "" if resumo.get(metodo, {}).get("convergiu", True) else " [falhou]"
+        label = f"{metodo} — Coluna {rotulo_col} ({ks[-1]} it.{status})"
 
         (linha,) = ax.plot(
             ks, errs,
@@ -161,7 +235,10 @@ def grafico_2_convergencia(pasta):
     ax.set_yscale("log")
     ax.set_xlabel("Iteração ($k$)")
     ax.set_ylabel("Erro (escala logarítmica)")
-    ax.set_title("Convergência por Coluna de $A^{-1}$: Gauss-Jacobi vs Gauss-Seidel", fontweight="bold")
+    titulo = "Convergência por Coluna de $A^{-1}$: Gauss-Jacobi vs Gauss-Seidel"
+    if todos_falharam:
+        titulo += " (NÃO CONVERGIU)"
+    ax.set_title(titulo, fontweight="bold")
     ax.grid(True, which="both", linestyle=":", alpha=0.5)
     ax.legend(handles_jacobi + handles_seidel, labels_jacobi + labels_seidel, fontsize=8.5, ncol=2)
 
@@ -171,6 +248,25 @@ def grafico_2_convergencia(pasta):
 def grafico_3_deslocamentos(pasta):
     linhas = ler_csv(os.path.join(pasta, "deslocamentos_cenarios.csv"))
     if not linhas:
+        resumo = ler_resumo(pasta)
+        detalhes = [
+            "Nenhum método convergiu para o sistema atual.",
+            "Não é possível concluir os deslocamentos físicos |d_i|.",
+        ]
+        if resumo:
+            detalhes.append("")
+            for metodo, info in resumo.items():
+                max_d = info["max_deslocamento"]
+                max_d_str = f"{max_d:.3e} cm" if max_d > 0 else "N/A"
+                detalhes.append(
+                    f"• {metodo}: FALHOU ({info['iter_total']} it., último max|d_i| = {max_d_str})"
+                )
+        salvar_aviso(
+            pasta,
+            "grafico_3_deslocamentos.png",
+            "Deslocamentos $|d_i|$ por Cenário vs Limite Crítico ($0{,}4$ cm)",
+            "\n".join(detalhes),
+        )
         return
 
     por_cenario = defaultdict(dict)
@@ -238,9 +334,12 @@ def grafico_3_deslocamentos(pasta):
 def _plotar_sensibilidade_b(ax, linhas_b):
     por_metodo = defaultdict(list)
     indice_b = linhas_b[0].get("indice_b", "2")
+    todos_xs = []
     for row in linhas_b:
+        val_b = float(row["valor_b"])
+        todos_xs.append(val_b)
         if parse_bool(row.get("convergiu", "1")):
-            por_metodo[row["metodo"]].append((float(row["valor_b"]), float(row["max_deslocamento"])))
+            por_metodo[row["metodo"]].append((val_b, float(row["max_deslocamento"])))
 
     max_y = LIMITE_PADRAO * 1.25
     for metodo, pontos in por_metodo.items():
@@ -260,6 +359,16 @@ def _plotar_sensibilidade_b(ax, linhas_b):
             label=metodo,
         )
 
+    if not por_metodo and todos_xs:
+        ax.set_xlim(min(todos_xs), max(todos_xs))
+        ax.text(
+            0.5, 0.5,
+            f"Nenhum ponto convergiu\n(sistema divergente na faixa de $b_{{{indice_b}}}$ testada)",
+            ha="center", va="center", transform=ax.transAxes,
+            fontsize=9.5, color="#333333",
+            bbox=dict(boxstyle="round,pad=0.5", facecolor="#fff5f5", edgecolor=COR_PERIGO, linewidth=1.1),
+        )
+
     ax.axhline(LIMITE_PADRAO, color=COR_PERIGO, linestyle="--", linewidth=1.8, label="Limite (0,4 cm)")
     ax.axhspan(LIMITE_PADRAO, max_y, color=COR_PERIGO, alpha=0.08)
     ax.set_ylim(0, max_y)
@@ -273,10 +382,13 @@ def _plotar_sensibilidade_b(ax, linhas_b):
 def _plotar_sensibilidade_diag(ax, linhas_d):
     por_metodo = defaultdict(list)
     indice_diag = linhas_d[0].get("indice_diag", "2")
+    todos_xs = []
     for row in linhas_d:
+        val_d = float(row["valor_diag"])
+        todos_xs.append(val_d)
         if parse_bool(row.get("convergiu", "1")):
             por_metodo[row["metodo"]].append(
-                (float(row["valor_diag"]), float(row["max_deslocamento"]), int(row["iter_total"]))
+                (val_d, float(row["max_deslocamento"]), int(row["iter_total"]))
             )
 
     ax_it = ax.twinx()
@@ -305,6 +417,17 @@ def _plotar_sensibilidade_diag(ax, linhas_d):
             label=f"Iterações ({metodo})",
         )
 
+    if not por_metodo and todos_xs:
+        ax.set_xlim(min(todos_xs), max(todos_xs))
+        ax_it.set_yticks([])
+        ax.text(
+            0.5, 0.5,
+            f"Nenhum ponto convergiu\n(mesmo variando $a_{{{indice_diag},{indice_diag}}}$ até $2\\times$)",
+            ha="center", va="center", transform=ax.transAxes,
+            fontsize=9.5, color="#333333",
+            bbox=dict(boxstyle="round,pad=0.5", facecolor="#fff5f5", edgecolor=COR_PERIGO, linewidth=1.1),
+        )
+
     ax.axhline(LIMITE_PADRAO, color=COR_PERIGO, linestyle="--", linewidth=1.6, label="Limite (0,4 cm)")
     ax.axhspan(LIMITE_PADRAO, max_y, color=COR_PERIGO, alpha=0.08)
     ax.set_ylim(0, max_y)
@@ -323,6 +446,12 @@ def grafico_4_sensibilidade(pasta):
     linhas_b = ler_csv(os.path.join(pasta, "sensibilidade_b.csv"))
     linhas_d = ler_csv(os.path.join(pasta, "sensibilidade_diag.csv"))
     if not linhas_b and not linhas_d:
+        salvar_aviso(
+            pasta,
+            "grafico_4_sensibilidade.png",
+            "Análise de Sensibilidade do Sistema Físico",
+            "Dados de sensibilidade indisponíveis para o sistema atual.",
+        )
         return
 
     n_paineis = int(bool(linhas_b)) + int(bool(linhas_d))

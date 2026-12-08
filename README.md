@@ -14,7 +14,8 @@ make static     # Compila com linkagem estática (./main_static)
 make run        # Compila (se necessário) e executa ./main no modo interativo
 make testes     # Executa a bateria comparativa de 20 sistemas distintos (sem alterar CSVs)
 make csv        # Gera os 6 CSVs do sistema padrão em saida/
-make graficos   # Gera os CSVs e plota os 4 gráficos PNG em saida/
+make plot       # Plota os 4 gráficos PNG a partir dos CSVs atuais em saida/
+make graficos   # Gera os CSVs do sistema padrão e plota os 4 gráficos PNG em saida/
 make clean      # Remove os executáveis e os arquivos gerados em saida/
 ```
 

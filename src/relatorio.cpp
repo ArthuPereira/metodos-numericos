@@ -94,7 +94,7 @@ void exportar_inversa(const std::vector<ResultadoMetodo>& resultados, const std:
 
     std::fprintf(fp, "metodo,linha,coluna,valor\n");
     for (const ResultadoMetodo& r : resultados) {
-        if (!matriz_finita(r.A_inv)) continue;
+        if ((!r.convergiu && r.iter_total == 0) || !matriz_finita(r.A_inv)) continue;
         for (std::size_t i = 0; i < r.A_inv.size(); ++i) {
             for (std::size_t j = 0; j < r.A_inv[i].size(); ++j) {
                 std::fprintf(fp, "%s,%zu,%zu,%.12g\n",

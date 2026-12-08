@@ -6,3 +6,8 @@ dependencies = [
     "matplotlib>=3.10.0",
     "numpy>=2.0.0",
 ]
+
+[tool.uv.workspace]
+members = [
+    "bare",
+]

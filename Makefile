@@ -34,13 +34,16 @@ testes: $(BIN)
 csv: $(BIN)
 	./$(BIN) --csv saida
 
-# make graficos  ->  gera os CSVs e plota os gráficos
-graficos: csv
+# make plot  ->  plota os gráficos a partir dos CSVs atuais em saida/ (sem sobrescrever)
+plot:
 	@if [ -x .venv/bin/python3 ]; then .venv/bin/python3 ferramentas/graficos.py saida; else python3 ferramentas/graficos.py saida; fi
+
+# make graficos  ->  gera os CSVs do sistema padrão e plota os gráficos
+graficos: csv plot
 
 # make clean  ->  apaga os executáveis e arquivos gerados em saida/
 clean:
 	rm -f $(BIN) $(BIN_STATIC) *.o
 	@if [ -d saida ]; then find saida -type f ! -name '.gitkeep' -delete; fi
 
-.PHONY: all static run testes csv graficos clean
+.PHONY: all static run testes csv plot graficos clean
